@@ -1,0 +1,223 @@
+import type { Choice, Line, Scene } from "./types.ts";
+const l = (ar: string, tr: string, en: string, ur: string): Line => ({ ar, tr, en, ur });
+const yes = (ar: string, tr: string, en: string, ur: string, wEn: string, wUr: string): Choice => ({ ...l(ar, tr, en, ur), ok: true, why: { en: wEn, ur: wUr } });
+const no = (ar: string, tr: string, en: string, ur: string, wEn: string, wUr: string): Choice => ({ ...yes(ar, tr, en, ur, wEn, wUr), ok: false });
+
+export const scenes: Scene[] = [
+  {
+    id: "neighbour", afterUnit: "people",
+    title: { en: "The new neighbour", ur: "نیا پڑوسی" }, who: { en: "Abu Fahad", ur: "ابو فہد" },
+    place: { en: "Lift lobby, Riyadh", ur: "لفٹ کے پاس، ریاض" },
+    turns: [
+      { npc: l("السلام عليكم", "as-salaamu ʿalaykum", "Peace be upon you", "السلام علیکم"),
+        task: { en: "Return the greeting.", ur: "سلام کا جواب دیں۔" },
+        choices: [
+          yes("وعليكم السلام، هلا والله", "wa ʿalaykum as-salaam, hala wallah", "And upon you peace, welcome!", "وعلیکم السلام، خوش آمدید!", "Full reply plus a warm hala wallah. Perfect.", "پورا جواب، ساتھ میں گرم جوش ہلا واللہ۔ بہترین!"),
+          no("مع السلامة", "maʿ as-salaama", "Goodbye", "خدا حافظ", "That ends the chat before it starts.", "یہ تو بات شروع ہونے سے پہلے ختم کر دیتا ہے۔"),
+          no("عفوًا", "ʿafwan", "You're welcome", "کوئی بات نہیں", "That answers a thank-you, not a greeting.", "یہ شکریے کا جواب ہے، سلام کا نہیں۔"),
+        ] },
+      { npc: l("كيف حالك؟ أنت جديد هنا؟", "kayf ḥaalak? int jadeed hina?", "How are you? Are you new here?", "کیا حال ہے؟ آپ یہاں نئے ہیں؟"),
+        task: { en: "Say you're well, and yes.", ur: "کہیں کہ خیریت سے ہوں، اور ہاں۔" },
+        choices: [
+          yes("الحمد لله بخير. إيه، جديد", "al-ḥamdu lillah bkhayr. eeh, jadeed", "I'm well, thank God. Yes, I'm new", "الحمد للہ خیریت ہے۔ جی، نیا ہوں", "You answered both questions.", "آپ نے دونوں سوالوں کا جواب دیا۔"),
+          no("أنا جوعان", "ana jooʿaan", "I'm hungry", "مجھے بھوک لگی ہے", "He may well feed you, but he asked something else.", "شاید وہ کھانا کھلا دیں، مگر سوال کچھ اور تھا۔"),
+          no("بكم هذا؟", "bikam haadha?", "How much is this?", "یہ کتنے کا ہے؟", "That's for shops.", "یہ دکان پر پوچھتے ہیں۔"),
+        ] },
+      { npc: l("وش اسمك؟ ومن وين أنت؟", "wesh ismak? w-min wayn int?", "What's your name? And where are you from?", "آپ کا نام کیا ہے؟ اور کہاں سے ہیں؟"),
+        task: { en: "Give your name and country.", ur: "اپنا نام اور ملک بتائیں۔" },
+        choices: [
+          yes("اسمي سامي، وأنا من باكستان", "ismi saami, w-ana min baakistaan", "My name is Sami, and I'm from Pakistan", "میرا نام سامی ہے، اور میں پاکستان سے ہوں", "Ismi for the name, ana min for the place.", "نام کے لیے اسمي، جگہ کے لیے أنا من۔"),
+          no("اسمك سامي، وأنت من باكستان", "ismak saami, w-int min baakistaan", "Your name is Sami, and you're from Pakistan", "آپ کا نام سامی ہے، اور آپ پاکستان سے ہیں", "-ak means your. For my, use -i: ismi.", "‏-ك یعنی آپ کا۔ میرا کے لیے -ي: اسمي۔"),
+          no("أسكن في سامي", "askun fi saami", "I live in Sami", "میں سامی میں رہتا ہوں", "Askun fi is for the place you live.", "أسكن في رہنے کی جگہ کے لیے ہے۔"),
+        ] },
+      { npc: l("تشرفنا! تفضل عندنا على القهوة", "tsharrafna! tfaḍḍal ʿindana ʿal-gahwa", "A pleasure! Come over to ours for coffee", "مل کر خوشی ہوئی! ہمارے ہاں قہوے پر آئیے"),
+        task: { en: "Accept, politely.", ur: "ادب سے دعوت قبول کریں۔" },
+        choices: [
+          yes("شكرًا، إن شاء الله", "shukran, in shaa' allah", "Thank you, God willing", "شکریہ، ان شاء اللہ", "Warm and polite, without fixing a time.", "خوش اخلاق جواب، وقت طے کیے بغیر۔"),
+          no("غالي", "ghaali", "Expensive", "مہنگا", "Coffee with a neighbour is free!", "پڑوسی کا قہوہ مفت ہوتا ہے!"),
+          no("وقّف هنا", "waggif hina", "Stop here", "یہاں روک دیں", "That's for a taxi driver.", "یہ ٹیکسی والے سے کہتے ہیں۔"),
+        ] },
+    ],
+    end: l("الله يحييك، مع السلامة", "allah yḥayyeek, maʿ as-salaama", "You're most welcome, goodbye", "خوش رہیں، خدا حافظ"),
+  },
+  {
+    id: "cafe", afterUnit: "coffee",
+    title: { en: "Ordering coffee", ur: "کافی کا آرڈر" }, who: { en: "Noura, the barista", ur: "نورہ، بارِسٹا" },
+    place: { en: "A café in Jeddah", ur: "جدہ کا ایک کیفے" },
+    turns: [
+      { npc: l("هلا، تفضل، إيش تبغى؟", "hala, tfaḍḍal, eesh tibgha?", "Hi, go ahead, what would you like?", "جی فرمائیے، کیا چاہیے؟"),
+        task: { en: "Order a coffee.", ur: "کافی کا آرڈر دیں۔" },
+        choices: [
+          yes("أبغى قهوة لو سمحتِ", "abgha gahwa law samaḥti", "I want a coffee, please", "ایک کافی، مہربانی", "Abgha to ask, samaḥti because Noura is a woman.", "مانگنے کے لیے أبغى، اور نورہ عورت ہیں اس لیے سمحتِ۔"),
+          no("ما أبغى قهوة", "ma abgha gahwa", "I don't want coffee", "مجھے کافی نہیں چاہیے", "Ma flips it to the opposite.", "”ما“ نے مطلب الٹ دیا۔"),
+          no("وين القهوة؟", "wayn al-gahwa?", "Where's the coffee?", "کافی کہاں ہے؟", "That asks for its location, and a bit sharply.", "یہ جگہ پوچھنا ہے، اور ذرا روکھا بھی لگتا ہے۔"),
+        ] },
+      { npc: l("بسكر ولا بدون؟", "b-sukkar walla bidoon?", "With sugar or without?", "چینی کے ساتھ یا بغیر؟"),
+        task: { en: "No sugar for you.", ur: "آپ کو چینی نہیں چاہیے۔" },
+        choices: [
+          yes("بدون سكر", "bidoon sukkar", "Without sugar", "چینی کے بغیر", "Short and natural.", "مختصر اور بالکل فطری۔"),
+          no("سكر كثير", "sukkar katheer", "Lots of sugar", "بہت ساری چینی", "Katheer means a lot. Brace yourself.", "”كثير“ یعنی بہت زیادہ۔ اب میٹھی کافی پیجیے!"),
+          no("إيه", "eeh", "Yes", "ہاں", "It was an either/or question.", "سوال ”یہ یا وہ“ کا تھا، ہاں سے بات نہیں بنے گی۔"),
+        ] },
+      { npc: l("حجم كبير ولا صغير؟", "ḥajm kabeer walla ṣagheer?", "Large or small?", "بڑا سائز یا چھوٹا؟"),
+        task: { en: "Ask for a small one.", ur: "چھوٹا سائز مانگیں۔" },
+        choices: [
+          yes("صغير، شكرًا", "ṣagheer, shukran", "Small, thanks", "چھوٹا، شکریہ", "Just like Urdu ṣaghīr.", "وہی لفظ جو اردو میں صغیر ہے۔"),
+          no("كبير، شكرًا", "kabeer, shukran", "Large, thanks", "بڑا، شکریہ", "Kabeer is large.", "”كبير“ بڑے کو کہتے ہیں۔"),
+          no("رخيص", "rakheeṣ", "Cheap", "سستا", "That's about price, not size.", "یہ قیمت کی بات ہے، سائز کی نہیں۔"),
+        ] },
+      { npc: l("خمسطعش ريال. كاش ولا بطاقة؟", "khamasṭaʿash riyaal. kaash walla biṭaaga?", "Fifteen riyals. Cash or card?", "پندرہ ریال۔ نقد یا کارڈ؟"),
+        task: { en: "Pay by card.", ur: "کارڈ سے ادائیگی کریں۔" },
+        choices: [
+          yes("بطاقة، تفضلي", "biṭaaga, tfaḍḍali", "Card, here you go", "کارڈ، یہ لیجیے", "Tfaḍḍali hands something over politely, to a woman.", "عورت کو کوئی چیز ادب سے دیتے وقت: تفضلي۔"),
+          no("ما عندي وقت", "ma ʿindi wagt", "I don't have time", "میرے پاس وقت نہیں", "She still needs the fifteen riyals.", "پندرہ ریال تو پھر بھی دینے ہیں۔"),
+          no("نزّل السعر شوي", "nazzil as-siʿr shway", "Lower the price a bit", "قیمت تھوڑی کم کریں", "Haggle in the souq, not in a café.", "بھاؤ بازار میں کرتے ہیں، کیفے میں نہیں۔"),
+        ] },
+    ],
+    end: l("بالعافية!", "bil-ʿaafya!", "Enjoy it in good health!", "صحت و عافیت کے ساتھ نوش کریں!"),
+  },
+  {
+    id: "souq", afterUnit: "shopping",
+    title: { en: "Haggling in the souq", ur: "بازار میں بھاؤ" }, who: { en: "Abu Salem", ur: "ابو سالم" },
+    place: { en: "Souq Al-Zal, Riyadh", ur: "سوق الزل، ریاض" },
+    turns: [
+      { npc: l("حياك الله، تفضل شوف", "ḥayyaak allah, tfaḍḍal shoof", "Welcome, come and have a look", "خوش آمدید، آئیے دیکھیے"),
+        task: { en: "Ask the price of a bisht.", ur: "ایک بِشت کی قیمت پوچھیں۔" },
+        choices: [
+          yes("بكم هذا البشت؟", "bikam haadha al-bisht?", "How much is this bisht?", "یہ بشت کتنے کی ہے؟", "Bikam + the thing.", "”بكم“ کے بعد چیز کا نام۔"),
+          no("كم الساعة؟", "kam as-saaʿa?", "What time is it?", "کیا وقت ہوا ہے؟", "Kam is how many. For a price you need bikam.", "”كم“ یعنی کتنے۔ قیمت کے لیے ”بكم“ کہیں۔"),
+          no("وش اسمك؟", "wesh ismak?", "What's your name?", "آپ کا نام کیا ہے؟", "Friendly, but it won't get you a price.", "اچھی بات ہے، مگر قیمت پتا نہیں چلے گی۔"),
+        ] },
+      { npc: l("خمسمية ريال", "khamsmiyat riyaal", "Five hundred riyals", "پانچ سو ریال"),
+        task: { en: "React: too much.", ur: "کہیں کہ بہت زیادہ ہے۔" },
+        choices: [
+          yes("غالي مرة! نزّل السعر شوي", "ghaali marra! nazzil as-siʿr shway", "So expensive! Lower it a bit", "بہت مہنگا! تھوڑا کم کریں", "Marra means very. You'll hear it all day.", "”مرة“ یعنی ”بہت“۔ دن بھر سنیں گے۔"),
+          no("رخيص مرة!", "rakheeṣ marra!", "So cheap!", "بہت سستا!", "There goes your bargaining position.", "اب بھاؤ کرنا مشکل ہو گیا!"),
+          no("آسف", "aasif", "Sorry", "معذرت", "No need to apologise. Haggling is expected.", "معذرت کی ضرورت نہیں، بھاؤ تو معمول ہے۔"),
+        ] },
+      { npc: l("عشانك، أربعمية", "ʿashaanak, arbaʿmiya", "For you, four hundred", "آپ کے لیے، چار سو"),
+        task: { en: "Take the deal.", ur: "سودا قبول کریں۔" },
+        choices: [
+          yes("تمام، آخذ هذا", "tamaam, aakhudh haadha", "Great, I'll take this", "ٹھیک ہے، میں یہ لوں گا", "Deal done.", "سودا پکا۔"),
+          no("خلاص، مع السلامة", "khalaaṣ, maʿ as-salaama", "That's it, goodbye", "بس، خدا حافظ", "That walks away. A real tactic, but not today's task.", "یہ چھوڑ کر جانا ہے۔ داؤ اچھا ہے، مگر آج سودا کرنا تھا۔"),
+          no("ما فهمت", "ma fhimt", "I didn't understand", "مجھے سمجھ نہیں آئی", "Useful, but you did understand: 400.", "کارآمد جملہ، مگر آپ سمجھ گئے تھے: چار سو۔"),
+        ] },
+      { npc: l("مبروك عليك!", "mabrook ʿalayk!", "Congratulations on it!", "مبارک ہو!"),
+        task: { en: "Reply to the congratulations.", ur: "مبارکباد کا جواب دیں۔" },
+        choices: [
+          yes("الله يبارك فيك", "allah ybaarik feek", "God bless you too", "اللہ آپ کو بھی برکت دے", "The set reply to mabrook.", "”مبروك“ کا مقررہ جواب۔"),
+          no("سلامتك", "salaamtak", "Get well soon", "اللہ آپ کو صحت دے", "That's for someone who is ill.", "یہ بیمار سے کہتے ہیں۔"),
+          no("لا", "laa", "No", "نہیں", "Too blunt.", "بہت روکھا جواب۔"),
+        ] },
+    ],
+    end: l("يا هلا فيك أي وقت", "ya hala feek ayy wagt", "You're welcome any time", "جب چاہیں تشریف لائیں"),
+  },
+  {
+    id: "taxi", afterUnit: "around",
+    title: { en: "Ride to the airport", ur: "ہوائی اڈے کا سفر" }, who: { en: "Turki, the driver", ur: "ترکی، ڈرائیور" },
+    place: { en: "King Fahd Road, Riyadh", ur: "شاہ فہد روڈ، ریاض" },
+    turns: [
+      { npc: l("هلا، وين تبغى تروح؟", "hala, wayn tabgha trooḥ?", "Hi, where do you want to go?", "جی، کہاں جانا ہے؟"),
+        task: { en: "You need the airport.", ur: "آپ کو ہوائی اڈے جانا ہے۔" },
+        choices: [
+          yes("أبغى أروح المطار", "abgha arooḥ al-maṭaar", "I want to go to the airport", "مجھے ہوائی اڈے جانا ہے", "Abgha + arooḥ + place gets you anywhere.", "أبغى أروح + جگہ، اور آپ کہیں بھی پہنچ سکتے ہیں۔"),
+          no("أنا من المطار", "ana min al-maṭaar", "I'm from the airport", "میں ہوائی اڈے سے ہوں", "Min means from.", "”من“ یعنی ”سے“۔"),
+          no("وقّف هنا", "waggif hina", "Stop here", "یہاں روک دیں", "You haven't left yet.", "ابھی تو چلے بھی نہیں۔"),
+        ] },
+      { npc: l("متى رحلتك؟ فيه زحمة", "mita riḥlatak? feeh zaḥma", "When's your flight? There's traffic", "آپ کی فلائٹ کب ہے؟ رش ہے"),
+        task: { en: "Say it's at five.", ur: "بتائیں کہ پانچ بجے ہے۔" },
+        choices: [
+          yes("الساعة خمسة", "as-saaʿa khamsa", "At five o'clock", "پانچ بجے", "As-saaʿa + number gives a clock time.", "الساعة + عدد = وقت۔"),
+          no("خمسة ريال", "khamsa riyaal", "Five riyals", "پانچ ریال", "He asked when, not how much.", "انہوں نے وقت پوچھا، پیسے نہیں۔"),
+          no("أمس", "ams", "Yesterday", "گزرا ہوا کل", "Then you've missed it.", "پھر تو فلائٹ نکل گئی!"),
+        ] },
+      { npc: l("يمين ولا على طول؟", "yameen walla ʿala ṭool?", "Right, or straight on?", "دائیں یا سیدھا؟"),
+        task: { en: "Straight ahead.", ur: "سیدھا جانا ہے۔" },
+        choices: [
+          yes("على طول، لو سمحت", "ʿala ṭool, law samaḥt", "Straight on, please", "سیدھا، مہربانی", "Clear and polite.", "صاف اور مہذب۔"),
+          no("يسار", "yasaar", "Left", "بائیں", "Yasaar is left. He didn't offer that.", "”يسار“ بائیں ہے، یہ تو پوچھا ہی نہیں تھا۔"),
+          no("بعدين", "baʿdayn", "Later", "بعد میں", "He needs to know now.", "انہیں ابھی جاننا ہے۔"),
+        ] },
+      { npc: l("وصلنا، الحمد لله على السلامة", "waṣalna, al-ḥamdu lillah ʿas-salaama", "We've arrived, thank God for your safety", "ہم پہنچ گئے، اللہ کا شکر ہے"),
+        task: { en: "Thank him the Saudi way.", ur: "سعودی انداز میں شکریہ ادا کریں۔" },
+        choices: [
+          yes("شكرًا، يعطيك العافية", "shukran, yaʿṭeek al-ʿaafya", "Thanks, God give you strength", "شکریہ، اللہ آپ کو عافیت دے", "The best thing to say to someone who worked for you.", "محنت کرنے والے سے کہنے کی بہترین بات۔"),
+          no("عفوًا", "ʿafwan", "You're welcome", "کوئی بات نہیں", "That's his line, after you thank him.", "یہ ان کا جملہ ہے، آپ کے شکریے کے بعد۔"),
+          no("هلا والله", "hala wallah", "Hey, welcome!", "خوش آمدید!", "That starts a meeting. You're leaving.", "یہ ملتے وقت کہتے ہیں، جاتے وقت نہیں۔"),
+        ] },
+    ],
+    end: l("الله يعافيك، توصل بالسلامة", "allah yʿaafeek, toṣal bis-salaama", "And you, arrive safely", "اللہ آپ کو بھی، خیریت سے پہنچیں"),
+  },
+  {
+    id: "office", afterUnit: "work",
+    title: { en: "First day at work", ur: "دفتر کا پہلا دن" }, who: { en: "Khalid, a colleague", ur: "خالد، ساتھی" },
+    place: { en: "An office in Dammam", ur: "دمام کا ایک دفتر" },
+    turns: [
+      { npc: l("صباح الخير", "ṣabaaḥ al-khayr", "Good morning", "صبح بخیر"),
+        task: { en: "Give the matching reply.", ur: "مناسب جواب دیں۔" },
+        choices: [
+          yes("صباح النور", "ṣabaaḥ an-noor", "Morning of light", "صبحِ نور", "He wishes you goodness, you return light.", "انہوں نے خیر کی دعا دی، آپ نے نور کی۔"),
+          no("مساء النور", "masaa' an-noor", "Evening of light", "شامِ نور", "Right pattern, wrong half of the day.", "انداز درست، وقت غلط۔"),
+          no("بكرة", "bukra", "Tomorrow", "آنے والا کل", "Not today?", "آج نہیں؟"),
+        ] },
+      { npc: l("عندنا اجتماع الحين، فاضي؟", "ʿindana ijtimaaʿ al-ḥeen, faaḍi?", "We have a meeting now, are you free?", "ابھی ہماری میٹنگ ہے، فارغ ہو؟"),
+        task: { en: "You're free. Agree.", ur: "آپ فارغ ہیں۔ ہامی بھریں۔" },
+        choices: [
+          yes("إيه، فاضي. تمام", "eeh, faaḍi. tamaam", "Yes, I'm free. All good", "ہاں، فارغ ہوں۔ ٹھیک ہے", "Echoing his word is the easiest way to answer.", "انہی کا لفظ دہرانا جواب دینے کا آسان ترین طریقہ ہے۔"),
+          no("أنا مشغول", "ana mashghool", "I'm busy", "میں مصروف ہوں", "The opposite of faaḍi.", "یہ ”فاضي“ کا الٹ ہے۔"),
+          no("أنا تعبان", "ana taʿbaan", "I'm tired", "میں تھکا ہوا ہوں", "On day one? Save it for Thursday.", "پہلے ہی دن؟ جمعرات تک تو صبر کریں۔"),
+        ] },
+      { npc: l("تقدر ترسل التقرير اليوم؟", "tigdar tirsil at-tagreer al-yawm?", "Can you send the report today?", "کیا آپ آج رپورٹ بھیج سکتے ہیں؟"),
+        task: { en: "Promise it for later today.", ur: "کہیں کہ آج ہی، تھوڑی دیر میں۔" },
+        choices: [
+          yes("إن شاء الله، بعد شوي", "in shaa' allah, baʿd shway", "God willing, in a little while", "ان شاء اللہ، تھوڑی دیر میں", "Baʿd shway is a real promise: soon.", "”بعد شوي“ یعنی جلد ہی۔"),
+          no("أمس", "ams", "Yesterday", "گزرا ہوا کل", "Only if you have a time machine.", "اس کے لیے ٹائم مشین چاہیے۔"),
+          no("ما عندي تقرير", "ma ʿindi tagreer", "I don't have a report", "میرے پاس رپورٹ نہیں", "Not the first impression you want.", "پہلے دن یہ تاثر اچھا نہیں۔"),
+        ] },
+      { npc: l("ممتاز، أشوفك بعدين", "mumtaaz, ashoofak baʿdayn", "Excellent, see you later", "بہت خوب، بعد میں ملتے ہیں"),
+        task: { en: "Say goodbye.", ur: "رخصت لیں۔" },
+        choices: [
+          yes("مع السلامة، يعطيك العافية", "maʿ as-salaama, yaʿṭeek al-ʿaafya", "Goodbye, God give you strength", "خدا حافظ، اللہ عافیت دے", "The classic office goodbye.", "دفتر سے رخصت کا روایتی جملہ۔"),
+          no("من وين أنت؟", "min wayn int?", "Where are you from?", "آپ کہاں سے ہیں؟", "He's already leaving.", "وہ تو جا رہے ہیں۔"),
+          no("الحساب لو سمحت", "al-ḥisaab law samaḥt", "The bill, please", "بل دے دیجیے", "Wrong building.", "یہ ریستوران نہیں ہے۔"),
+        ] },
+    ],
+    end: l("الله يعافيك", "allah yʿaafeek", "And you too", "اللہ آپ کو بھی عافیت دے"),
+  },
+  {
+    id: "pharmacy", afterUnit: "health",
+    title: { en: "At the pharmacy", ur: "دواخانے میں" }, who: { en: "Dr. Huda, pharmacist", ur: "ڈاکٹر ہدیٰ، فارماسسٹ" },
+    place: { en: "A pharmacy in Abha", ur: "ابہا کا دواخانہ" },
+    turns: [
+      { npc: l("مساء الخير، كيف أقدر أساعدك؟", "masaa' al-khayr, kayf agdar asaaʿdak?", "Good evening, how can I help?", "شام بخیر، کیا مدد کر سکتی ہوں؟"),
+        task: { en: "Your head hurts.", ur: "آپ کے سر میں درد ہے۔" },
+        choices: [
+          yes("مساء النور، راسي يوجعني", "masaa' an-noor, raasi yoojaʿni", "Good evening, my head hurts", "شام بخیر، میرے سر میں درد ہے", "Swap raasi for any body part.", "”راسي“ کی جگہ جسم کا کوئی بھی حصہ لگا سکتے ہیں۔"),
+          no("راسك يوجعك", "raasak yoojaʿk", "Your head hurts", "آپ کے سر میں درد ہے", "-ak is yours. Mine is -i.", "‏-ك یعنی آپ کا، میرا کے لیے -ي۔"),
+          no("أنا جوعان", "ana jooʿaan", "I'm hungry", "مجھے بھوک لگی ہے", "Try the café next door.", "ساتھ والے کیفے میں جائیں۔"),
+        ] },
+      { npc: l("سلامتك! من متى؟", "salaamtak! min mita?", "Get well soon! Since when?", "اللہ شفا دے! کب سے؟"),
+        task: { en: "Since yesterday.", ur: "کل سے۔" },
+        choices: [
+          yes("من أمس", "min ams", "Since yesterday", "کل سے", "Min + a time word means since.", "”من“ + وقت = تب سے۔"),
+          no("من بكرة", "min bukra", "From tomorrow", "آنے والے کل سے", "Bukra is the kal that hasn't come yet.", "”بكرة“ وہ کل ہے جو ابھی آیا نہیں۔"),
+          no("من باكستان", "min baakistaan", "From Pakistan", "پاکستان سے", "She asked since when, not from where.", "سوال ”کب سے“ تھا، ”کہاں سے“ نہیں۔"),
+        ] },
+      { npc: l("عندك حساسية من أي دواء؟", "ʿindak ḥasaasiyya min ayy dawa?", "Are you allergic to any medicine?", "کسی دوا سے الرجی ہے؟"),
+        task: { en: "No, you have none.", ur: "نہیں، کوئی الرجی نہیں۔" },
+        choices: [
+          yes("لا، ما عندي حساسية", "laa, ma ʿindi ḥasaasiyya", "No, I don't have an allergy", "نہیں، مجھے الرجی نہیں", "Ma ʿindi is I don't have.", "”ما عندي“ یعنی میرے پاس نہیں۔"),
+          no("إيه، عندي حساسية", "eeh, ʿindi ḥasaasiyya", "Yes, I have an allergy", "ہاں، مجھے الرجی ہے", "Important to get right: that says yes.", "یہ بات درست بتانا ضروری ہے: آپ نے ہاں کہہ دیا۔"),
+          no("ما عندي دواء", "ma ʿindi dawa", "I don't have medicine", "میرے پاس دوا نہیں", "She asked about allergies.", "سوال الرجی کا تھا۔"),
+        ] },
+      { npc: l("خذ حبة بعد الأكل", "khudh ḥabba baʿd al-akl", "Take one tablet after food", "کھانے کے بعد ایک گولی لیں"),
+        task: { en: "You missed it. Ask her to slow down.", ur: "سمجھ نہیں آئی۔ آہستہ بولنے کو کہیں۔" },
+        choices: [
+          yes("ما فهمت، شوي شوي لو سمحتِ", "ma fhimt, shway shway law samaḥti", "I didn't understand, slowly please", "سمجھ نہیں آئی، ذرا آہستہ", "Never guess with medicine.", "دوا کے معاملے میں کبھی اندازہ نہ لگائیں۔"),
+          no("لذيذ", "ladheedh", "Delicious", "مزیدار", "It's a tablet.", "یہ گولی ہے، کھانا نہیں!"),
+          no("غالي", "ghaali", "Expensive", "مہنگا", "She hasn't told you the price.", "قیمت تو ابھی بتائی ہی نہیں۔"),
+        ] },
+    ],
+    end: l("حبة وحدة... بعد الأكل. سلامتك", "ḥabba waḥda... baʿd al-akl. salaamtak", "One tablet... after food. Get well soon", "ایک گولی... کھانے کے بعد۔ اللہ شفا دے"),
+  },
+];
