@@ -18,11 +18,13 @@ export default function Home() {
         <p>{t(
           "The Arabic people use in Riyadh cafés, Jeddah taxis and offices, explained in English and Urdu.",
           "وہ عربی جو ریاض کے کیفوں، جدہ کی ٹیکسیوں اور دفتروں میں بولی جاتی ہے، اردو اور انگریزی میں سمجھائی گئی۔")}</p>
+        <p className="free-note">{t("Every lesson is free. No sign-up.", "ہر سبق مفت ہے۔ اکاؤنٹ کی ضرورت نہیں۔")}</p>
         <div className="row">
           {next
             ? <Link className="go" href={`/learn/${next.id}`}>{done ? t("Continue: ", "جاری رکھیں: ") : t("Start: ", "شروع کریں: ")}{pick(next.title)}</Link>
             : <Link className="go" href="/talk">{t("Practise in conversation", "گفتگو کی مشق کریں")}</Link>}
           <Link className="quiet" href="/letters">{t("New to the script? See the letters", "حروف کا تلفظ دیکھیں")}</Link>
+          <Link className="quiet" href="/travel">{t("Travel the 13 regions", "13 خطوں کی سیر کریں")}</Link>
         </div>
       </section>
       <section className="wall" aria-label={t("Lessons", "اسباق")}>

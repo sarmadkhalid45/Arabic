@@ -17,6 +17,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const links = [
     { href: "/", label: t("Lessons", "اسباق"), on: path === "/" || path.startsWith("/learn") },
     { href: "/letters", label: t("Letters", "حروف"), on: path.startsWith("/letters") },
+    { href: "/travel", label: t("Travel", "سفر"), on: path.startsWith("/travel") },
     { href: "/games", label: t("Games", "کھیل"), on: path.startsWith("/games") },
     { href: "/talk", label: t("Talk", "گفتگو"), on: path.startsWith("/talk") },
     { href: "/review", label: t("Review", "دہرائی"), on: path.startsWith("/review") },

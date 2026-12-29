@@ -37,7 +37,7 @@ h1:lang(ur) { font-size: clamp(1.6rem, 3.8vw, 2.3rem); } h1.small:lang(ur) { fon
 .nav a { text-decoration: none; padding: .35rem .8rem; border-radius: 4px; font-weight: 500; white-space: nowrap; }
 .nav a:hover { background: var(--yellow-wash); } .nav a[aria-current] { background: var(--yellow); }
 .tally { margin-inline-start: auto; display: flex; gap: 1rem; color: var(--soft); font-size: .92rem; white-space: nowrap; }
-.langs { display: flex; border: 2px solid var(--ink); border-radius: 6px; overflow: hidden; }
+.langs { display: flex; flex: none; border: 2px solid var(--ink); border-radius: 6px; overflow: hidden; }
 .langs button { border: 0; background: none; padding: 0 .75rem; height: 2.4rem; font-size: .9rem; line-height: 1; }
 .langs button[lang=ur] { padding-bottom: .4rem; }
 .langs button[aria-pressed=true] { background: var(--ink); color: #fff; }
@@ -48,6 +48,7 @@ h1:lang(ur) { font-size: clamp(1.6rem, 3.8vw, 2.3rem); } h1.small:lang(ur) { fon
 
 .home { display: grid; gap: 2.5rem 4rem; }
 .intro > p { color: var(--soft); font-size: 1.15rem; margin-block: 1rem 1.75rem; max-width: 34rem; }
+.intro > .free-note { color: var(--ink); font-weight: 600; font-size: 1rem; }
 .wall-note { color: var(--soft); font-size: .95rem; margin-bottom: 1rem; }
 .wall ol { border: 3px solid var(--ink); background: #fff; }
 .wall li + li { border-top: 3px solid var(--ink); }
@@ -109,10 +110,20 @@ h1:lang(ur) { font-size: clamp(1.6rem, 3.8vw, 2.3rem); } h1.small:lang(ur) { fon
 input:not([type=checkbox]), select { width: 100%; min-height: 3rem; border: 2px solid var(--ink); border-radius: 6px; padding: .4rem .8rem; background: #fff; }
 .compose { display: flex; gap: .6rem; margin-top: 1rem; }
 
-@media (max-width: 52rem) {
+/* Travel: one tile per region, placed roughly where it sits on the map. */
+.map { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; direction: ltr; max-width: 46rem; margin-block: 1.75rem; }
+.map a { height: 100%; min-height: 6rem; padding: .4rem .3rem; display: grid; align-content: center; justify-items: center; text-align: center; text-decoration: none; background: #fff; border: 3px solid var(--ink); }
+.map a:hover { background: var(--yellow-wash); } .map strong { font-weight: 600; font-size: clamp(.8rem, 2.4vw, 1rem); line-height: 1.3; overflow-wrap: anywhere; } .map strong:lang(ur) { line-height: 2.1; }
+.map .ar { font-size: 1.15rem; line-height: 1.4; display: none; } .map .stamped { background: var(--green); color: #fff; } .map .stamped:hover { background: #075a3a; } .map .upnext { background: var(--yellow); }
+.map small { font-size: .78rem; line-height: 1.4; } .map small:lang(ur) { line-height: 2.1; }
+@media (min-width: 40rem) { .map .ar { display: block; } }
+.story { background: #fff; border: 3px solid var(--ink); padding: 1.75rem 1.5rem; margin-block: 1.25rem; } .story > .ar { font-size: 2.4rem; font-weight: 700; color: var(--red); display: block; text-align: start; } .story h1 { font-size: 1.6rem; margin-block: .25rem .9rem; }
+.stamp { display: grid; justify-items: center; align-content: center; width: 12rem; height: 12rem; margin-bottom: 2rem; border: 5px double var(--green); border-radius: 50%; color: var(--green); rotate: -8deg; text-align: center; padding: 1rem; } .stamp .ar { font-size: 1.5rem; font-weight: 700; line-height: 1.4; }
+
+@media (max-width: 62rem) {
   main { padding-top: 1.75rem; }
   .nav { position: fixed; z-index: 5; inset: auto 0 0; background: var(--wall); border-top: 3px solid var(--ink); justify-content: space-around; padding: .4rem .25rem calc(.4rem + env(safe-area-inset-bottom)); }
-  .nav a { flex: 1; text-align: center; padding: .5rem .1rem; font-size: .88rem; }
-  .tally { font-size: .82rem; gap: .7rem; }
+  .nav a { flex: 1 0 auto; text-align: center; padding: .5rem .1rem; font-size: .84rem; }
+  .tally { font-size: .8rem; line-height: 1.35; display: grid; gap: 0; text-align: end; } .tally:lang(ur) { line-height: 1.7; }
 }
 @media (prefers-reduced-motion: no-preference) { .go, .tile, .options button { transition: background-color .15s, border-color .15s, translate .15s; } }
