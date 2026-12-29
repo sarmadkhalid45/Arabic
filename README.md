@@ -3,12 +3,13 @@
 A web app for learning everyday Saudi Arabic from zero. Every phrase has Arabic script, a pronunciation guide, English and Urdu, and the whole interface switches between English and Urdu.
 
 - **Lessons**: 10 units, 82 phrases, each ending in a short check
+- **Travel**: all 13 Saudi regions on a tile map, each with a short culture story, 4 phrases and a passport stamp
 - **Letters**: all 28, marking the ones that sound different from Urdu
 - **Games**: match, build the sentence, sixty-second sprint, Urdu/Arabic lookalike words, letter sounds
 - **Talk**: 6 guided conversations, plus optional free chat with an AI partner
 - **Review**: phrases return after 1, 3, 7, 16 and 35 days
 
-Progress is saved in the browser. There are no accounts and no database.
+Everything is free to use, with no sign-up. Progress is saved in the browser. There are no accounts and no database.
 
 ## Deploy on Vercel
 
@@ -44,6 +45,6 @@ For free chat, copy `.env.example` to `.env.local` and fill it in.
 
 ## Edit the content
 
-Everything taught lives in `content/`: `units.ts`, `scenes.ts`, `letters.ts` and `cousins.ts`. `npm test` catches duplicate meanings and Urdu letters typed into Arabic text.
+Everything taught lives in `content/`: `units.ts`, `regions.ts`, `scenes.ts`, `letters.ts` and `cousins.ts`. `npm test` catches duplicate meanings and Urdu letters typed into Arabic text.
 
 The dialect is mostly Riyadh and central Saudi, with Jeddah variants in notes. Audio uses the device's own Arabic voice, which reads formal Arabic.

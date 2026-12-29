@@ -5,9 +5,9 @@ import { applyAnswer, streakAfter, type Card } from "./srs.ts";
 export type Lang = "en" | "ur";
 export type State = {
   lang: Lang; xp: number; streak: number; lastDay: string;
-  units: Record<string, true>; scenes: Record<string, true>; cards: Record<string, Card>;
+  units: Record<string, true>; scenes: Record<string, true>; stops: Record<string, true>; cards: Record<string, Card>;
 };
-const initial: State = { lang: "en", xp: 0, streak: 0, lastDay: "", units: {}, scenes: {}, cards: {} };
+const initial: State = { lang: "en", xp: 0, streak: 0, lastDay: "", units: {}, scenes: {}, stops: {}, cards: {} };
 const KEY = "hala-v1";
 let state = initial;
 let loaded = false;
@@ -45,6 +45,7 @@ export const liveStreak = (s: State) => (s.lastDay === localDay() || s.lastDay =
 export const setLang = (lang: Lang) => set({ ...snapshot(), lang });
 export const finishUnit = (id: string) => { const s = snapshot(); set({ ...active(s, 20), units: { ...s.units, [id]: true } }); };
 export const finishScene = (id: string) => { const s = snapshot(); set({ ...active(s, 15), scenes: { ...s.scenes, [id]: true } }); };
+export const finishStop = (id: string) => { const s = snapshot(); set({ ...active(s, 15), stops: { ...s.stops, [id]: true } }); };
 export const addXp = (n: number) => set(active(snapshot(), n));
 export const recordAnswer = (id: string, ok: boolean) => {
   const s = active(snapshot(), ok ? 2 : 0);

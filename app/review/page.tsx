@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { allPhrases, phraseById } from "@/content/units";
+import { allPhrases, phraseById } from "@/content/phrases";
 import { ClientOnly } from "@/components/bits";
 import { Quiz } from "@/components/quiz";
 import { useLang } from "@/lib/i18n";

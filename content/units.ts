@@ -148,6 +148,3 @@ export const units: Unit[] = [
     ],
   },
 ];
-
-export const allPhrases = units.flatMap((u) => u.phrases);
-export const phraseById = new Map(allPhrases.map((x) => [x.id, x]));

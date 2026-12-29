@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allPhrases, units } from "../content/units.ts";
+import { allPhrases } from "../content/phrases.ts";
+import { regions } from "../content/regions.ts";
+import { units } from "../content/units.ts";
 import { scenes } from "../content/scenes.ts";
 import { letters } from "../content/letters.ts";
 import { question, words } from "../lib/quiz.ts";
@@ -22,6 +24,15 @@ test("every scene turn has exactly one right reply and links to a unit", () => {
   for (const s of scenes) {
     assert.ok(units.some((u) => u.id === s.afterUnit));
     for (const t of s.turns) assert.equal(t.choices.filter((c) => c.ok).length, 1);
+  }
+});
+test("all 13 regions are there, each on its own map tile, in clean Arabic", () => {
+  assert.equal(regions.length, 13);
+  assert.equal(new Set(regions.map((r) => r.id)).size, 13);
+  assert.equal(new Set(regions.map((r) => r.at.join())).size, 13);
+  for (const r of regions) {
+    assert.doesNotMatch(r.ar, /[یکہھےں]/, r.id);
+    for (const x of [r.name.ur, r.place.ur, r.story.ur]) assert.doesNotMatch(x, /[يكة]/, r.id);
   }
 });
 test("questions contain the answer once among four options", () => {
