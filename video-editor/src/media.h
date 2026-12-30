@@ -1,6 +1,7 @@
 // FFmpeg wrappers: frame-accurate video reading, audio reading, MP4 writing.
 #pragma once
 #include "model.h"
+#include <deque>
 struct AVFormatContext; struct AVCodecContext; struct AVFrame; struct AVPacket; struct AVStream;
 struct SwsContext; struct AVFilterGraph; struct AVFilterContext;
 
@@ -12,13 +13,18 @@ public:
     bool open(const std::string &path, bool fast);   // fast = preview quality
     void close();
     // Frame shown at time t, scaled to w x h. nearest = accept the closest keyframe (for scrubbing).
-    const Image *get(double t, int w, int h, bool nearest = false);
+    // backward = later calls will ask for earlier times: decoded frames are kept so each group is decoded once or twice, not per frame.
+    const Image *get(double t, int w, int h, bool nearest = false, bool backward = false);
     double pos() const { return have ? curT : -1; }
     std::string path;
     uint64_t used = 0;              // for the pool
 private:
     bool decode(AVFrame *f, double &t);
     bool seek(double t);
+    bool stepBack(double t);
+    const Image *convert(int w, int h);
+    std::deque<std::pair<double, AVFrame *>> back;     // ascending times, for backward play
+    void clearBack();
     AVFormatContext *fmt = nullptr; AVCodecContext *dec = nullptr; AVStream *st = nullptr;
     AVFrame *cur = nullptr, *next = nullptr; AVPacket *pkt = nullptr; SwsContext *sws = nullptr;
     bool fast = false, still = false, have = false, haveNext = false, draining = false, approx = false;
@@ -30,13 +36,16 @@ private:
 class AudioReader {                 // 48 kHz stereo float, with pitch-preserving speed
 public:
     ~AudioReader() { close(); }
-    bool open(const std::string &path, float speed);
+    bool open(const std::string &path, float speed, bool reverse = false);
     void close();
-    bool seek(double srcT);
+    bool seek(double srcT);         // reversed: sound continues from srcT towards 0
     int read(float *dst, int n);    // returns frames read; fewer than n only at the end
-    std::string path; float speed = 1; int64_t nextPos = -1;
+    std::string path; float speed = 1; bool reverse = false; int64_t nextPos = -1;
 private:
     bool fill();
+    bool fillReverse();
+    bool push(AVFrame *f);
+    std::unique_ptr<AudioReader> fwd; double revT = 0;  // plain-speed reader feeding a reversed one
     bool graph(AVFrame *f);
     void drain();
     AVFormatContext *fmt = nullptr; AVCodecContext *dec = nullptr; AVStream *st = nullptr;

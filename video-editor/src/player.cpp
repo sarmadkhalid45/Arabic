@@ -100,6 +100,7 @@ void Player::audioLoop() {
             std::shared_ptr<const Project> p;
             { std::lock_guard<std::mutex> k(m); p = proj; }
             mx.mix(*p, at, N, mixb[i].data());
+            if (mute) std::fill(mixb[i].begin(), mixb[i].end(), 0.f);
             at += N;
             for (int k = 0; k < N * 2; k++) pcm[i][k] = (short)lroundf(std::max(-1.f, std::min(1.f, mixb[i][k])) * 32767);
             hd[i].lpData = (LPSTR)pcm[i].data(); hd[i].dwBufferLength = N * 4; hd[i].dwFlags &= WHDR_PREPARED;

@@ -42,6 +42,17 @@ int main() {
         float x = c.at(5).x; p.split(c.id, 5);
         CHECK(fabsf(p.tracks[0].clips[1].at(5).x - x) < 1e-4f && fabsf(p.tracks[0].clips[0].at(5).x - x) < 1e-4f && fabsf(p.tracks[0].clips[1].at(10).x - 1) < 1e-4f);
     }
+    {   // reversed: every edit keeps the same source moment at the same place
+        Project p; auto m = media(p, 20);
+        Clip c = clip(p, m->id, 0, 6); c.in = 4; c.speed = 2; c.reverse = 1; p.place(c, 0); p.magnet = false;
+        auto src = [&](double t) { for (auto &q : p.tracks[0].clips) if (t >= q.start - 1e-9 && t < q.end() - 1e-9) return q.srcTime(t); return -1.0; };
+        CHECK(eq(src(0), 16) && eq(src(5), 6));
+        p.split(c.id, 2); CHECK(eq(src(0), 16) && eq(src(1), 14) && eq(src(2), 12) && eq(src(5), 6));
+        int a = p.tracks[0].clips[0].id, b = p.tracks[0].clips[1].id;
+        p.trimLeft(a, 1); CHECK(eq(src(1), 14)); p.trimLeft(a, -9); CHECK(eq(p.find(a)->start, 0) && eq(src(1), 14));
+        p.trimRight(b, 5); CHECK(eq(src(4), 8)); p.trimRight(b, 99); CHECK(eq(p.find(b)->end(), 8) && eq(src(4), 8) && eq(p.find(b)->in, 0));
+        p.setSpeed(b, 1); CHECK(eq(src(2), 12));
+    }
     {   // trims
         Project p; auto m = media(p, 10);
         Clip a = clip(p, m->id, 0, 4), b = clip(p, m->id, 4, 4); a.in = 2; p.tracks[0].clips = {a, b};
@@ -75,7 +86,8 @@ int main() {
             case 3: if (id) p.split(id, t); break;
             case 4: if (id) p.trimLeft(id, t); break;
             case 5: if (id) p.trimRight(id, t); break;
-            case 6: if (id && r() % 2) p.setSpeed(id, 0.25f + (r() % 300) / 100.f); break;
+            case 6: if (id && r() % 4 == 0) p.find(id)->reverse ^= p.find(id)->kind != CK_TEXT;
+                    if (id && r() % 2) p.setSpeed(id, 0.25f + (r() % 300) / 100.f); break;
             case 7: if (id) { Clip c = *p.find(id); p.remove(id); p.tidy(true); c.start = p.snapFrame(t); p.place(c, r() % (p.tracks.size() + 1)); } break;
             }
             p.tidy(); sane(p);

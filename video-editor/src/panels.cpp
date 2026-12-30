@@ -25,29 +25,31 @@ void paneTop() {
     q.left(S(8));
     Rc m = q.left(S(32));
     if (u.iconButton("menu", {m.x, r.y + S(4), S(32), S(32)}, IC_MENU, "Menu")) u.later.push_back([] {
-        int k = a.ui.menu({"New project\tCtrl+N", "Open project...\tCtrl+O", "Save\tCtrl+S", "Save as...\tCtrl+Shift+S", "-", "Import media...\tCtrl+I", "Import subtitles (.srt)...", "Save this frame as a picture...", "-",
-                           "Smooth preview (small copies of big videos)", "-", "Keyboard shortcuts", "About " APP_NAME}, a.proxies ? 9 : -1);
+        int k = a.ui.menu({"New project\tCtrl+N", "Open project...\tCtrl+O", "Save\tCtrl+S", "Save as...\tCtrl+Shift+S", "Save with all files (one package)...", "Cloud storage...", "-", "Import media...\tCtrl+I", "Import subtitles (.srt)...", "Save this frame as a picture...", "-",
+                           "Smooth preview (small copies of big videos)", "-", "Keyboard shortcuts", "About " APP_NAME}, a.proxies ? 11 : -1);
         switch (k) {
         case 0: a.newProject(); break;
         case 1: a.openDialog(); break;
         case 2: a.save(false); break;
         case 3: a.save(true); break;
-        case 5: a.importDialog(); break;
-        case 6: { auto f = openDialogFiles(L"Subtitles\0*.srt\0", false, L"Import subtitles"); if (!f.empty()) a.importSrt(f[0]); break; }
-        case 7: a.snapshot(); break;
-        case 9:
+        case 4: a.savePackage(); break;
+        case 5: a.openCloud(); break;
+        case 7: a.importDialog(); break;
+        case 8: { auto f = openDialogFiles(L"Subtitles\0*.srt\0", false, L"Import subtitles"); if (!f.empty()) a.importSrt(f[0]); break; }
+        case 9: a.snapshot(); break;
+        case 11:
             a.proxies = !a.proxies;
             a.worker.makeProxies = a.proxies;
             a.player.setProxies(a.proxies);
             if (a.proxies) for (auto &q : a.p.media) if (!q->missing && q->proxyPct < 0) a.worker.add(q, true);
             break;
-        case 11:
+        case 13:
             MessageBoxW(a.hwnd, L"Space\tPlay / pause\nS\tSplit at the playhead\nQ / W\tCut away left / right of the playhead\nDel\tDelete\nCtrl+C, X, V\tCopy, cut, paste\nCtrl+D\tDuplicate\nCtrl+Z, Y\tUndo, redo\n"
                                 L"Left / Right\tOne frame back / forward (Shift: one second)\nHome / End\tGo to start / end\n+ / -\tZoom the timeline\nCtrl+wheel\tZoom at the mouse\nShift+wheel\tScroll the timeline\n"
                                 L"Ctrl+E\tExport\n\nDouble-click a slider to reset it. Click its number to type a value.", L"Keyboard shortcuts", MB_OK);
             break;
-        case 12:
-            MessageBoxW(a.hwnd, L"" APP_NAME " " APP_VERSION "\nA light video editor for Windows 7 and later.\n\nFree software under the GNU GPL, version 2 or later.\nUses FFmpeg, x264 and dav1d.", L"About", MB_OK);
+        case 14:
+            MessageBoxW(a.hwnd, L"" APP_NAME " " APP_VERSION "\nA light video editor for Windows 7 and later.\n\nFree software under the GNU GPL, version 2 or later.\nUses FFmpeg, x264, dav1d and the Vosk speech engine.", L"About", MB_OK);
         }
     });
     q.left(S(6));
@@ -60,7 +62,7 @@ void paneTop() {
 }
 
 // ---- left browser ----
-static Clip textStyle(int i) {
+Clip textStyle(int i) {
     Clip c;
     c.kind = CK_TEXT;
     switch (i) {
@@ -117,15 +119,21 @@ void paneLeft() {
     u.fill(r, col::panel);
     u.fill({r.r() - 1, r.y, 1, r.h}, col::line);
     r.w--;
-    static const struct { int ic; const char *n; } tabs[] = {{IC_FILM, "Media"}, {IC_TEXT, "Text"}, {IC_TRANS, "Transition"}, {IC_FILTER, "Filter"}, {IC_FX, "Effect"}};
+    static const struct { int ic; const char *n; } tabs[] = {{IC_FILM, "Media"}, {IC_MUSIC, "Sound"}, {IC_TEXT, "Text"}, {IC_TRANS, "Transition"}, {IC_FILTER, "Filter"}, {IC_FX, "Effect"}};
+    // Which page each tab shows: Sound was added later as page 5.
+    static const int pages[] = {0, 5, 1, 2, 3, 4};
     Rc t = r.top(S(52));
-    for (int i = 0; i < 5; i++) {
-        Rc b{t.x + t.w * i / 5, t.y, t.w / 5, t.h};
-        bool on = a.tab == i, hot = u.over(b);
+    int tw[6], sum = 0, tx = t.x;
+    for (int i = 0; i < 6; i++) sum += tw[i] = u.textW(tabs[i].n, u.small);
+    for (int i = 0; i < 6; i++) {
+        int pad = (t.w - sum) / 6;
+        Rc b{tx, t.y, tw[i] + pad, t.h};
+        tx += b.w;
+        bool on = a.tab == pages[i], hot = u.over(b);
         COLORREF c = on ? col::accent : hot ? col::text : col::dim;
         u.icon(tabs[i].ic, {b.x, b.y + S(6), b.w, S(24)}, c, 19);
         u.text({b.x, b.y + S(30), b.w, S(16)}, tabs[i].n, c, DT_C, u.small);
-        if (u.click(Ui::id("tab", i), b)) { a.tab = i; a.leftScroll = 0; a.dirty |= P_LEFT; }
+        if (u.click(Ui::id("tab", i), b)) { a.tab = pages[i]; a.leftScroll = 0; a.dirty |= P_LEFT; }
     }
     u.fill({t.x, t.b() - 1, t.w, 1}, col::line);
     Rc g = r.in(S(10));
@@ -185,7 +193,11 @@ void paneLeft() {
         }
         y += ((i + 1) / cols) * (h + gap);
         if (a.p.media.empty()) u.text({g.x, g.y + S(20), g.w, S(80)}, "Drop files here, or press Import.\n\nEverything stays on this computer.", col::dim, DT_CENTER | DT_WORDBREAK);
+    } else if (a.tab == 5) {
+        y = paneSound(g, y);
     } else if (a.tab == 1) {
+        if (u.button("autocap", {g.x, y, g.w, S(32)}, "Auto captions from speech")) u.later.push_back([] { a.openCaptions(); });
+        y += S(40);
         static const char *n[] = {"Simple", "Big title", "Lower third", "Highlight", "Neon", "Typing", "\xD8\xB9\xD8\xB1\xD8\xA8\xDB\x8C  Arabic/Urdu", "Subtitle"};
         static Image prev[8];
         int h = S(64);
@@ -678,6 +690,7 @@ void paneInsp() {
         if (ev & 5) a.beginEdit();
         if (ev & 6) { put(powf(2, v)); a.changed(); }
         if (typed) { snprintf(b, sizeof b, "%.2f", c->speed); askNumber(at, b, [=](double n) { a.beginEdit(); put(n); a.changed(); }); }
+        flag("Play backwards", &Clip::reverse);
     }
     int over = std::max(0, iy - y0 + S(16) - r.h);
     if (a.inspScroll > over || a.inspScroll < 0) { a.inspScroll = std::min(std::max(a.inspScroll, 0), over); a.dirty |= P_INSP; }
@@ -696,6 +709,7 @@ void paneInsp() {
 
 // ---- export dialog ----
 void paneModal() {
+    if (a.ex.stage >= MD_CAPTIONS) { modalExtra(); return; }
     Ui &u = a.ui;
     ExportState &x = a.ex;
     int w = S(420), h = S(x.stage == 1 ? 372 : 210);

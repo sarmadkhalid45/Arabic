@@ -11,6 +11,7 @@ extern "C" {
 #include <libavformat/avformat.h>
 #include <libavutil/channel_layout.h>
 #include <libavutil/display.h>
+#include <libavutil/imgutils.h>
 #include <libavutil/opt.h>
 #include <libavutil/pixdesc.h>
 #include <libswscale/swscale.h>
@@ -114,7 +115,9 @@ void VideoReader::close() {
     avcodec_free_context(&dec); avformat_close_input(&fmt);
     sws_freeContext(sws); sws = nullptr;
     have = haveNext = draining = approx = false; outT = -1;
+    clearBack();
 }
+void VideoReader::clearBack() { for (auto &b : back) av_frame_free(&b.second); back.clear(); }
 bool VideoReader::decode(AVFrame *f, double &t) {
     for (;;) {
         int r = avcodec_receive_frame(dec, f);
@@ -148,20 +151,50 @@ bool VideoReader::seek(double t) {
     }
     return have;
 }
-const Image *VideoReader::get(double t, int w, int h, bool nearest) {
+// Makes `cur` the frame shown at t, going backwards through the file.
+bool VideoReader::stepBack(double t) {
+    t = std::max(t, 0.0);
+    bool covered = !back.empty() && t >= back.front().first - 1e-3 && t <= back.back().first + 1.0;
+    if (!covered) {
+        if (!seek(t)) return false;
+        // Keep as many frames before t as fit in memory; the rest of the group is decoded again when reached.
+        int bytes = av_image_get_buffer_size((AVPixelFormat)cur->format, cur->width, cur->height, 1);
+        size_t cap = (size_t)std::min(std::max((fast ? 48 : 128) * 1048576 / std::max(bytes, 1), 3), 120);
+        clearBack();
+        auto keep = [&] {
+            back.push_back({curT, av_frame_clone(cur)});
+            if (back.size() > cap) { av_frame_free(&back.front().second); back.pop_front(); }
+        };
+        keep();
+        while (haveNext && nextT <= t + 1e-3) { std::swap(cur, next); curT = nextT; haveNext = decode(next, nextT); keep(); }
+    }
+    while (back.size() > 1 && back.back().first > t + 1e-3) { av_frame_free(&back.back().second); back.pop_back(); }
+    if (!back.back().second) return false;
+    av_frame_unref(cur);
+    av_frame_ref(cur, back.back().second);
+    curT = back.back().first;
+    haveNext = false;           // the decoder is elsewhere now
+    return true;
+}
+const Image *VideoReader::get(double t, int w, int h, bool nearest, bool backward) {
     if (!fmt) return nullptr;
     w = std::max(w, 2); h = std::max(h, 2);
     t = std::max(t, 0.0);
     if (still) {
         if (!have) { if (!decode(cur, curT)) return nullptr; have = true; rot = exifRotation(cur); curT = 0; }
-    } else {
-        if (!have && t < 1.0) { have = decode(cur, curT); if (have) haveNext = decode(next, nextT); }
-        if (!have || t < curT - 1e-3 || (haveNext && t > nextT + 2.5)) { if (!seek(t)) return nullptr; }
-        while (haveNext && nextT <= t + 1e-3 && !nearest) {
-            std::swap(cur, next); curT = nextT;
-            haveNext = decode(next, nextT);
-        }
+        return convert(w, h);
     }
+    if (backward && !nearest) return stepBack(t) ? convert(w, h) : nullptr;
+    if (!back.empty()) { clearBack(); have = false; if (!seek(t)) return nullptr; }     // was playing backwards
+    if (!have && t < 1.0) { have = decode(cur, curT); if (have) haveNext = decode(next, nextT); }
+    if (!have || t < curT - 1e-3 || (haveNext && t > nextT + 2.5)) { if (!seek(t)) return nullptr; }
+    while (haveNext && nextT <= t + 1e-3 && !nearest) {
+        std::swap(cur, next); curT = nextT;
+        haveNext = decode(next, nextT);
+    }
+    return convert(w, h);
+}
+const Image *VideoReader::convert(int w, int h) {
     if (outT == curT && outW == w && outH == h) return &out;
     int sw = rot % 180 ? h : w, sh = rot % 180 ? w : h;
     AVPixelFormat pf = (AVPixelFormat)cur->format;
@@ -203,9 +236,15 @@ const Image *VideoReader::get(double t, int w, int h, bool nearest) {
 }
 
 // ---- AudioReader ----
-bool AudioReader::open(const std::string &p, float s) {
+bool AudioReader::open(const std::string &p, float s, bool rev) {
     close();
-    path = p; speed = s;
+    path = p; speed = s; reverse = rev;
+    if (rev) {
+        fwd = std::make_unique<AudioReader>();
+        if (!fwd->open(p, 1)) { fwd.reset(); return false; }
+        of = av_frame_alloc();
+        return true;
+    }
     if (!openStream(p, AVMEDIA_TYPE_AUDIO, fmt, dec, st, false)) { close(); return false; }
     t0 = fmt->start_time != AV_NOPTS_VALUE ? fmt->start_time / (double)AV_TIME_BASE : 0;
     fr = av_frame_alloc(); of = av_frame_alloc(); pkt = av_packet_alloc();
@@ -216,10 +255,16 @@ void AudioReader::close() {
     avfilter_graph_free(&g); src = sink = nullptr;
     avcodec_free_context(&dec); avformat_close_input(&fmt);
     fifo.clear(); rd = 0; nextPos = -1; eof = false;
+    fwd.reset();
 }
 bool AudioReader::seek(double t) {
-    if (!fmt) return false;
     t = std::max(t, 0.0);
+    if (fwd) {
+        avfilter_graph_free(&g); src = sink = nullptr;
+        fifo.clear(); rd = 0; eof = false; revT = t;
+        return true;
+    }
+    if (!fmt) return false;
     int64_t ts = (int64_t)((std::max(t - 0.1, 0.0) + t0) / av_q2d(st->time_base));
     if (av_seek_frame(fmt, st->index, ts, AVSEEK_FLAG_BACKWARD) < 0) av_seek_frame(fmt, st->index, 0, AVSEEK_FLAG_BYTE);
     avcodec_flush_buffers(dec);
@@ -264,8 +309,42 @@ void AudioReader::drain() {
         av_frame_unref(of);
     }
 }
+// Reads the second before revT, turns it round and feeds it to the speed filter.
+bool AudioReader::fillReverse() {
+    if (revT <= 1e-6) {
+        eof = true;
+        if (src && av_buffersrc_add_frame(src, nullptr) >= 0) drain();
+        return true;
+    }
+    int n = (int)llround(std::min(revT, 1.0) * 48000);
+    if (n < 1) { revT = 0; return true; }
+    double from = revT - n / 48000.0;
+    std::vector<float> b((size_t)n * 2, 0.f);
+    fwd->seek(from);
+    fwd->read(b.data(), n);         // a short read past the end stays silent
+    revT = from;
+    AVFrame *f = av_frame_alloc();
+    f->format = AV_SAMPLE_FMT_FLT; f->sample_rate = 48000; f->nb_samples = n;
+    av_channel_layout_default(&f->ch_layout, 2);
+    bool ok = av_frame_get_buffer(f, 0) >= 0;
+    if (ok) {
+        float *d = (float *)f->data[0];
+        for (int i = 0; i < n; i++) { d[i * 2] = b[(size_t)(n - 1 - i) * 2]; d[i * 2 + 1] = b[(size_t)(n - 1 - i) * 2 + 1]; }
+        ok = push(f);
+    }
+    av_frame_free(&f);
+    if (!ok) eof = true;
+    return ok;
+}
+bool AudioReader::push(AVFrame *f) {
+    if (!g || gRate != f->sample_rate || gFmt != f->format || gCh != f->ch_layout.nb_channels) if (!graph(f)) return false;
+    f->pts = AV_NOPTS_VALUE;
+    if (av_buffersrc_add_frame(src, f) >= 0) drain();
+    return true;
+}
 bool AudioReader::fill() {
     if (eof) return false;
+    if (fwd) return fillReverse();
     int r = avcodec_receive_frame(dec, fr);
     if (r == AVERROR(EAGAIN)) {
         for (;;) {
@@ -299,16 +378,13 @@ bool AudioReader::fill() {
         }
         skipTo = -1;
     }
-    if (!g || gRate != fr->sample_rate || gFmt != fr->format || gCh != fr->ch_layout.nb_channels) {
-        if (!graph(fr)) { eof = true; av_frame_unref(fr); return false; }
-    }
-    fr->pts = AV_NOPTS_VALUE;
-    if (av_buffersrc_add_frame(src, fr) >= 0) drain();
+    bool ok = push(fr);
+    if (!ok) eof = true;
     av_frame_unref(fr);
-    return true;
+    return ok;
 }
 int AudioReader::read(float *dst, int n) {
-    if (!fmt) return 0;
+    if (!fmt && !fwd) return 0;
     while ((fifo.size() - rd) / 2 < (size_t)n && fill()) {}
     int m = (int)std::min<size_t>(n, (fifo.size() - rd) / 2);
     std::copy_n(fifo.begin() + rd, (size_t)m * 2, dst);

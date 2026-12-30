@@ -54,6 +54,7 @@ void App::seek(double t, bool scrub) {
     dirty |= P_VIEW | P_TIME | P_INSP;
 }
 void App::togglePlay() {
+    if (recording()) { stopRecording(); return; }
     if (player.playing()) player.pause(); else if (p.duration() > 0) player.play();
     worker.hold = player.playing();
     dirty |= P_VIEW | P_INSP;
@@ -161,27 +162,30 @@ static bool ends(std::string s, const char *e) {
     for (char &c : s) c = (char)tolower((unsigned char)c);
     return s.size() >= x.size() && s.compare(s.size() - x.size(), x.size(), x) == 0;
 }
+MediaP App::importOne(const std::string &f) {
+    for (auto &q : p.media) if (q->path == f && !q->missing) return q;
+    auto m = std::make_shared<Media>();
+    m->path = f;
+    if (!probeMedia(*m)) return nullptr;
+    m->id = p.nextId++;
+    p.media.push_back(m);
+    // Undo must not lose imported media.
+    for (auto &u : undo) { u->media.push_back(m); u->nextId = p.nextId; }
+    for (auto &u : redo) { u->media.push_back(m); u->nextId = std::max(u->nextId, p.nextId); }
+    worker.add(m, proxies);
+    modified = autosaveDue = true;
+    return m;
+}
 void App::importFiles(const std::vector<std::string> &files, bool toTimeline, double t) {
     std::vector<int> ids;
     std::string failed;
     HCURSOR old = SetCursor(LoadCursor(nullptr, IDC_WAIT));
     for (auto &f : files) {
         if (ends(f, ".fcut")) { open(f); return; }
+        if (ends(f, ".fcutz")) { openPackage(f); return; }
         if (ends(f, ".srt")) { importSrt(f); continue; }
-        MediaP m;
-        for (auto &q : p.media) if (q->path == f) m = q;
-        if (!m) {
-            m = std::make_shared<Media>();
-            m->path = f;
-            if (!probeMedia(*m)) { failed += "\n" + m->name; continue; }
-            m->id = p.nextId++;
-            p.media.push_back(m);
-            // Undo must not lose imported media.
-            for (auto &u : undo) { u->media.push_back(m); u->nextId = p.nextId; }
-            for (auto &u : redo) { u->media.push_back(m); u->nextId = std::max(u->nextId, p.nextId); }
-            worker.add(m, proxies);
-            modified = autosaveDue = true;
-        }
+        MediaP m = importOne(f);
+        if (!m) { failed += "\n" + f.substr(f.find_last_of("\\/") + 1); continue; }
         ids.push_back(m->id);
     }
     SetCursor(old);
@@ -287,15 +291,19 @@ void App::loaded() {
     player.seek(0);
     fitTimeline();
 }
-void App::newProject() { if (!confirmDiscard()) return; p = Project(); file.clear(); loaded(); }
+void App::newProject() { stopRecording(); if (!confirmDiscard()) return; p = Project(); file.clear(); loaded(); }
 void App::open(const std::string &path) {
+    stopRecording();
     if (!confirmDiscard()) return;
     std::string s;
     Project n;
     if (!readFile(path, s) || !n.load(s)) { MessageBoxW(hwnd, L"This project file could not be opened.", L"" APP_NAME, MB_ICONWARNING); return; }
     HCURSOR old = SetCursor(LoadCursor(nullptr, IDC_WAIT));
-    std::string miss;
-    for (auto &m : n.media) { if (!probeMedia(*m)) miss += "\n" + m->path; else worker.add(m, proxies); }
+    std::string miss, dir = path.substr(0, path.find_last_of("\\/") + 1);
+    for (auto &m : n.media) {
+        if (m->path.find(':') == std::string::npos && m->path.compare(0, 2, "\\\\")) { for (char &ch : m->path) if (ch == '/') ch = '\\'; m->path = dir + m->path; }   // files that travel with the project
+        restoreStock(*m);
+        if (!probeMedia(*m)) miss += "\n" + m->path; else worker.add(m, proxies); }
     SetCursor(old);
     p = n;
     file = path;
@@ -303,8 +311,9 @@ void App::open(const std::string &path) {
     if (!miss.empty()) MessageBoxW(hwnd, wide("Some files were moved or deleted. Right-click them in the Media tab and choose \"Locate file\":\n" + miss).c_str(), L"" APP_NAME, MB_ICONWARNING);
 }
 void App::openDialog() {
-    auto f = openDialogFiles(L"FeatherCut project\0*.fcut\0", false, L"Open project");
-    if (!f.empty()) open(f[0]);
+    auto f = openDialogFiles(L"FeatherCut projects\0*.fcut;*.fcutz\0", false, L"Open project");
+    if (f.empty()) return;
+    if (ends(f[0], ".fcutz")) openPackage(f[0]); else open(f[0]);
 }
 bool App::save(bool as) {
     std::string f = file;
@@ -320,6 +329,7 @@ bool App::save(bool as) {
 
 // ---- export ----
 void App::startExport() {
+    stopRecording();
     std::string base = "My video";
     if (!file.empty()) { size_t s = file.find_last_of("\\/"); base = file.substr(s + 1); base = base.substr(0, base.rfind('.')); }
     ex.path = saveDialogFile(ex.audioOnly ? L"M4A audio\0*.m4a\0" : L"MP4 video\0*.mp4\0", ex.audioOnly ? L"m4a" : L"mp4", base + (ex.audioOnly ? ".m4a" : ".mp4"));

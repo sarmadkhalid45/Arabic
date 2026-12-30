@@ -28,6 +28,26 @@ std::string dataDir() {
     }
     return dir;
 }
+std::string docsDir() {
+    wchar_t p[MAX_PATH] = L"";
+    if (SHGetFolderPathW(nullptr, CSIDL_PERSONAL | CSIDL_FLAG_CREATE, nullptr, 0, p) != S_OK || !*p) return dataDir();
+    std::wstring d = std::wstring(p) + L"\\FeatherCut";
+    CreateDirectoryW(d.c_str(), nullptr);
+    return utf8(d);
+}
+void removeTree(const std::string &dir) {
+    std::wstring d = wide(dir);
+    WIN32_FIND_DATAW f;
+    HANDLE h = FindFirstFileW((d + L"\\*").c_str(), &f);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        std::wstring n = f.cFileName, q = d + L"\\" + n;
+        if (n == L"." || n == L"..") continue;
+        if ((f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && !(f.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) removeTree(utf8(q)); else DeleteFileW(q.c_str());
+    } while (FindNextFileW(h, &f));
+    FindClose(h);
+    RemoveDirectoryW(d.c_str());
+}
 bool readFile(const std::string &path, std::string &out) {
     HANDLE h = CreateFileW(wide(path).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
     if (h == INVALID_HANDLE_VALUE) return false;

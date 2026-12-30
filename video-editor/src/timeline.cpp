@@ -145,7 +145,7 @@ static void drawClip(const Clip &c, Rc r, bool on, bool dim) {
             int th = body.h - wave, tw = std::max(S(8), th * m->thumbs[0].w / m->thumbs[0].h);
             int first = (x0 - r.x) / tw;
             for (int x = r.x + first * tw; x < x1; x += tw) {
-                double st = c.kind == CK_IMAGE ? 0 : c.in + (x + tw / 2 - r.x) / a.pps * c.speed;
+                double st = c.kind == CK_IMAGE ? 0 : c.srcTime(c.start + (x + tw / 2 - r.x) / a.pps);
                 int i = std::min((int)m->thumbs.size() - 1, std::max(0, (int)(st / m->thumbStep)));
                 drawImage({x, body.y, tw, th}, m->thumbs[i]);
             }
@@ -155,7 +155,9 @@ static void drawClip(const Clip &c, Rc r, bool on, bool dim) {
             COLORREF w = mixc(base, RGB(255, 255, 255), 0.45f);
             if (c.kind == CK_VIDEO) u.fill({x0, yb - wave, x1 - x0, wave}, mixc(base, col::bg, 0.35f));
             for (int x = x0 - (x0 - r.x) % step; x < x1; x += step) {
-                size_t i0 = (size_t)std::max(0.0, (c.in + (x - r.x) / a.pps * c.speed) * 50), i1 = std::max(i0 + 1, (size_t)((c.in + (x + step - r.x) / a.pps * c.speed) * 50));
+                double s0 = c.srcTime(c.start + (x - r.x) / a.pps), s1 = c.srcTime(c.start + (x + step - r.x) / a.pps);
+                if (s0 > s1) std::swap(s0, s1);
+                size_t i0 = (size_t)std::max(0.0, s0 * 50), i1 = std::max(i0 + 1, (size_t)std::max(0.0, s1 * 50));
                 int k = 0;
                 for (size_t i = i0; i < i1 && i < m->peaks.size(); i++) k = std::max(k, (int)m->peaks[i]);
                 int h = std::min(wave, std::max(1, (int)(k * std::min(c.volume, 2.f) * wave / 255)));
@@ -167,6 +169,7 @@ static void drawClip(const Clip &c, Rc r, bool on, bool dim) {
     for (char &ch : label) if (ch == '\n') ch = ' ';
     if (m && m->missing && c.kind != CK_TEXT) label = "Missing: " + label;
     char b[24];
+    if (c.reverse) label = "\xC2\xAB  " + label;
     if (c.speed != 1) { snprintf(b, sizeof b, "%gx  ", round(c.speed * 100) / 100); label = b + label; }
     if (c.filter || c.effect) label = "* " + label;
     u.text({std::max(r.x, x0) + S(5), r.y, x1 - std::max(r.x, x0) - S(8), c.kind == CK_TEXT ? r.h : S(15)}, label, col::text, DT_L, u.small);
@@ -355,7 +358,7 @@ void paneTime() {
             if (!c) { int k = a.ui.menu({a.clipboard.empty() ? "~Paste" : "Paste\tCtrl+V"}); if (k == 0) a.paste(); return; }
             MediaP m = a.p.findMedia(c->media);
             bool det = c->kind == CK_VIDEO && m && m->hasA;
-            int k = a.ui.menu({"Split\tS", "Copy\tCtrl+C", "Duplicate\tCtrl+D", "Delete\tDel", "-", det ? "Separate audio" : "~Separate audio", c->kind == CK_TEXT || c->kind == CK_AUDIO ? "~Move to overlay track" : "Move to overlay track", "-", "Copy look to all clips"});
+            int k = a.ui.menu({"Split\tS", "Copy\tCtrl+C", "Duplicate\tCtrl+D", "Delete\tDel", "-", det ? "Separate audio" : "~Separate audio", c->kind == CK_TEXT || c->kind == CK_AUDIO ? "~Move to overlay track" : "Move to overlay track", "-", "Copy look to all clips", c->kind == CK_VIDEO || c->kind == CK_AUDIO ? "Play backwards" : "~Play backwards"}, c->reverse ? 9 : -1);
             if (k == 0) a.splitAt(); else if (k == 1) a.copySel(); else if (k == 2) a.duplicate(); else if (k == 3) a.deleteSel();
             else if (k == 5) {
                 a.beginEdit();
@@ -372,6 +375,8 @@ void paneTime() {
                 a.p.remove(id);
                 a.p.place(n, 1);
                 a.changed();
+            } else if (k == 9) {
+                a.beginEdit(); int n = !c->reverse; c->reverse = n; a.changed();
             } else if (k == 8) {
                 a.beginEdit();
                 Clip s = *c;

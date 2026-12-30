@@ -23,4 +23,5 @@ $ff -f lavfi -i "$c" -c:v mjpeg -q:v 2 -pix_fmt yuvj420p c_mjpeg.mov &
 $ff -f lavfi -i "$c" -c:v libx265 -x265-params log-level=none -pix_fmt yuv420p10le c_10bit.mkv &
 $ff -f lavfi -i "$c" -frames:v 1 -q:v 2 c_jpg.jpg &
 $ff -f lavfi -i "$c" -frames:v 1 c_webp.webp &
+$ff -f lavfi -i "aevalsrc='0.3*sin(2*PI*t*if(lt(t,2),300,1200))':s=44100:d=4" chirp.wav &
 wait

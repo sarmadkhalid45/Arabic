@@ -84,6 +84,16 @@ def t_formats():
     f = render("vertical", ["hd.mp4", "tall.mp4"], [{"clips": [dict(kind=0, media=1, start=0, dur=.5, blurBg=1), dict(kind=0, media=2, start=.5, dur=.5)]}], w=1080, h=1920, height=480)
     r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=width,height,codec_name,pix_fmt,r_frame_rate,color_space", "-of", "csv=p=0", f], capture_output=True, text=True).stdout
     assert "480,854" in r.replace("852", "854") and "yuv420p" in r and "h264" in r and "aac" in r and "bt709" in r, r
+def t_reverse():
+    r = lambda **k: dict(kind=0, media=1, reverse=1, **k)
+    f = render("reverse", ["ramp.mp4"], [{"clips": [r(start=0, dur=2, **{"in": 1}), r(start=2, dur=1, speed=2, **{"in": 3}), dict(kind=0, media=1, start=3, dur=1, **{"in": 1})]}])
+    y = luma(f); want = [20+89-i for i in range(60)] + [20+149-2*i for i in range(30)] + [50+i for i in range(30)]
+    bad = [(i, a, b) for i, (a, b) in enumerate(zip(y, want)) if abs(a-b) > 2]; assert len(y) == 120 and not bad, bad[:8]
+def t_reverse_sound():      # chirp.wav: 300 Hz, then 1200 Hz from 2 s on
+    for sp in (1, 2):
+        f = render(f"revsound{sp}", ["chirp.wav"], [{"clips": []}, {"audio": 1, "clips": [dict(kind=2, media=1, start=0, dur=4/sp, speed=sp, reverse=1)]}], ext="m4a"); s = pcm(f)
+        a, b = s[int(.3*48000/sp):int(1.7*48000/sp)], s[int(2.3*48000/sp):int(3.7*48000/sp)]
+        assert abs(freq(a) - 1200) < 15 and abs(freq(b) - 300) < 6, (sp, freq(a), freq(b)); assert min(rms(a[i:i+2400]) for i in range(0, len(a)-2400, 2400)) > 0.8 * rms(a)
 def t_unicode():
     f = render("ویڈیو é", ["میری ویڈیو é.mp4"], [{"clips": [dict(kind=0, media=1, start=0, dur=1)]}]); assert len(luma(f)) == 30
 def t_rotated():    # phone video: stored sideways with a rotation flag, red at the top when upright

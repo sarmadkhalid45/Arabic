@@ -54,6 +54,7 @@ struct Clip {
     int id = 0, kind = CK_VIDEO, media = 0;
     double start = 0, dur = 0, in = 0;          // seconds; in = offset into the source
     float speed = 1, volume = 1, fadeIn = 0, fadeOut = 0;
+    int reverse = 0;                            // plays the same source range backwards
     float x = 0, y = 0, scale = 1, rot = 0, opacity = 1;   // x,y: offset from centre, 1 = canvas size
     int flipH = 0, flipV = 0, fit = FIT_FIT, blurBg = 0;
     float cropL = 0, cropT = 0, cropR = 0, cropB = 0;
@@ -70,7 +71,7 @@ struct Clip {
     int shadow = 1, boxColor = 0; float boxAlpha = 0;
     std::vector<Key> keys;
     double end() const { return start + dur; }
-    double srcTime(double t) const { return in + (t - start) * speed; }
+    double srcTime(double t) const { return reverse ? in + (end() - t) * speed : in + (t - start) * speed; }
     bool visual() const { return kind != CK_AUDIO; }
     Key at(double t) const;                     // transform at timeline time t
     void setKey(double t, const Key &k);        // add or replace the keyframe near t

@@ -1,5 +1,6 @@
 // Window, input and message loop. Also: FeatherCut.exe --render project.fcut out.mp4 [height]
 #include "app.h"
+#include "captions.h"
 #include <cmath>
 #include <commctrl.h>
 #include <ctime>
@@ -146,7 +147,7 @@ static void pass(unsigned mask, bool input = false) {
     }
     if (a.dirty) { RECT one{0, 0, 1, 1}; InvalidateRect(a.hwnd, &one, FALSE); }
 }
-static void flush() { if (a.dirty && !inPass) pass(0); }
+static void flush() { placeCloudFields(); if (a.dirty && !inPass) pass(0); }
 
 static void endNumber(bool ok) {
     if (!IsWindowVisible(a.hNum)) return;
@@ -178,6 +179,13 @@ static LRESULT CALLBACK editProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         if (m == WM_KEYDOWN && (w == VK_RETURN || w == VK_ESCAPE)) { endNumber(w == VK_RETURN); return 0; }
         if (m == WM_CHAR && (w == VK_RETURN || w == VK_ESCAPE)) return 0;
         if (m == WM_KILLFOCUS) { LRESULT r = CallWindowProcW(oldEdit, h, m, w, l); endNumber(true); return r; }
+    } else if (h != a.hText) {          // cloud sign-in fields
+        int i = h == a.hCloud[0] ? 0 : h == a.hCloud[1] ? 1 : 2;
+        if (m == WM_KEYDOWN && w == VK_TAB) { HWND n = a.hCloud[(i + (GetKeyState(VK_SHIFT) < 0 ? 2 : 1)) % 3]; SetFocus(n); SendMessageW(n, EM_SETSEL, 0, -1); return 0; }
+        if (m == WM_KEYDOWN && w == VK_RETURN) { cloudConnect(); a.dirty |= P_ALL; PostMessageW(a.hwnd, WM_MEDIA, 0, 0); return 0; }
+        if (m == WM_KEYDOWN && w == VK_ESCAPE) { a.ex.stage = MD_NONE; a.dirty |= P_ALL; PostMessageW(a.hwnd, WM_MEDIA, 0, 0); return 0; }
+        if (m == WM_KEYDOWN && w == 'A' && GetKeyState(VK_CONTROL) < 0) { SendMessageW(h, EM_SETSEL, 0, -1); return 0; }
+        if (m == WM_CHAR && (w == VK_TAB || w == VK_RETURN || w == VK_ESCAPE || w == 1)) return 0;
     } else {
         if (m == WM_KEYDOWN && w == VK_ESCAPE) { SetFocus(a.hwnd); return 0; }
         if (m == WM_KEYDOWN && w == 'A' && GetKeyState(VK_CONTROL) < 0) { SendMessageW(h, EM_SETSEL, 0, -1); return 0; }
@@ -189,7 +197,8 @@ static LRESULT CALLBACK editProc(HWND h, UINT m, WPARAM w, LPARAM l) {
 
 static bool key(WPARAM k) {
     bool ctrl = GetKeyState(VK_CONTROL) < 0, shift = GetKeyState(VK_SHIFT) < 0;
-    if (a.ex.stage) { if (k == VK_ESCAPE && a.ex.stage != 2) { a.ex.stage = 0; a.dirty |= P_ALL; } return true; }
+    if (a.ex.stage) { if (k == VK_ESCAPE && a.ex.stage != MD_EXPORTING && a.ex.stage != MD_TASK) { a.ex.stage = 0; a.dirty |= P_ALL; } return true; }
+    if (a.recording()) { if (k == VK_SPACE || k == VK_ESCAPE) a.stopRecording(); return true; }
     if (a.ui.active) return false;
     double f = 1.0 / a.p.fps;
     if (ctrl) switch (k) {
@@ -337,9 +346,12 @@ static LRESULT CALLBACK wndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         return 0;
     }
     case WM_STOPPED: a.head = a.player.time(); a.worker.hold = false; a.dirty |= P_VIEW | P_TIME | P_INSP; flush(); return 0;
-    case WM_MEDIA: a.player.refresh(); if (!a.ex.stage) { a.dirty |= P_LEFT | P_TIME; flush(); } return 0;
+    case WM_MEDIA: a.player.refresh(); if (!a.ex.stage) a.dirty |= P_LEFT | P_TIME; flush(); return 0;
     case WM_EXPORT: if (a.ex.stage == 2) { if (a.ex.done) a.endExport(); a.dirty |= P_MODAL; flush(); } return 0;
+    case WM_TASK: a.taskMessage(); flush(); return 0;
     case WM_TIMER:
+        if (w == 2) { a.pumpRecording(); flush(); return 0; }
+        soundTick();
         if (a.toastEnd && nowSec() > a.toastEnd) { a.toastEnd = 0; a.dirty |= P_VIEW; }
         if (a.autosaveDue && a.ownsAutosave && !u.active && w == 1) {
             static int n = 0;
@@ -349,6 +361,8 @@ static LRESULT CALLBACK wndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         return 0;
     case WM_CLOSE:
         if (a.ex.stage == 2) { if (MessageBoxW(h, L"Stop the export and close?", L"" APP_NAME, MB_OKCANCEL | MB_ICONQUESTION) != IDOK) return 0; a.ex.cancel = true; if (a.ex.th.joinable()) a.ex.th.join(); a.ex.stage = 0; }
+        if (a.ex.stage == MD_TASK) { if (MessageBoxW(h, L"Stop the work in progress and close?", L"" APP_NAME, MB_OKCANCEL | MB_ICONQUESTION) != IDOK) return 0; a.stopTask(); }
+        a.stopRecording();
         if (!a.confirmDiscard()) return 0;
         if (a.ownsAutosave) DeleteFileW(wide(autosavePath()).c_str());
         writeFile(settingsPath(), "proxies=" + std::to_string(a.proxies) + "\nquality=" + std::to_string(a.quality) + "\n");
@@ -406,6 +420,8 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int show) {
     wchar_t **argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (argc > 1 && (!wcscmp(argv[1], L"--render") || !wcscmp(argv[1], L"--bench"))) { int r = renderCli(argc, argv); fflush(stderr); ExitProcess(r); }
 
+    if (argc > 1 && !wcscmp(argv[1], L"--captions")) ExitProcess(captionsCli(argc, argv));
+
     HANDLE one = CreateMutexW(nullptr, FALSE, L"FeatherCut.Autosave");
     a.ownsAutosave = one && GetLastError() != ERROR_ALREADY_EXISTS;
     INITCOMMONCONTROLSEX ic{sizeof ic, ICC_BAR_CLASSES};
@@ -441,7 +457,8 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int show) {
     editBrush = CreateSolidBrush(col::raised);
     a.hText = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_BORDER | ES_MULTILINE | ES_WANTRETURN | ES_AUTOVSCROLL, 0, 0, 10, 10, a.hwnd, nullptr, hi, nullptr);
     a.hNum = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_BORDER | ES_AUTOHSCROLL | ES_RIGHT, 0, 0, 10, 10, a.hwnd, nullptr, hi, nullptr);
-    for (HWND e : {a.hText, a.hNum}) { SendMessageW(e, WM_SETFONT, (WPARAM)a.ui.font, 0); oldEdit = (WNDPROC)SetWindowLongPtrW(e, GWLP_WNDPROC, (LONG_PTR)editProc); }
+    for (int i = 0; i < 3; i++) a.hCloud[i] = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_BORDER | ES_AUTOHSCROLL | (i == 2 ? ES_PASSWORD : 0), 0, 0, 10, 10, a.hwnd, nullptr, hi, nullptr);
+    for (HWND e : {a.hText, a.hNum, a.hCloud[0], a.hCloud[1], a.hCloud[2]}) { SendMessageW(e, WM_SETFONT, (WPARAM)a.ui.font, 0); oldEdit = (WNDPROC)SetWindowLongPtrW(e, GWLP_WNDPROC, (LONG_PTR)editProc); }
     hTip = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr, WS_POPUP | TTS_NOPREFIX | TTS_ALWAYSTIP, 0, 0, 0, 0, a.hwnd, nullptr, hi, nullptr);
     TOOLINFOW ti = {};
     ti.cbSize = TTTOOLINFOW_V1_SIZE; ti.hwnd = a.hwnd; ti.uId = 1; ti.lpszText = (LPWSTR)L"";

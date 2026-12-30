@@ -375,7 +375,9 @@ const Image *Renderer::source(const Project &p, const Clip &c, double t, int w, 
     if (!m || !m->hasV) return nullptr;
     std::string path = m->path;
     if (preview && proxies) { std::lock_guard<std::mutex> l(m->mu); if (!m->proxy.empty()) path = m->proxy; }
-    double st = m->kind == CK_IMAGE ? 0 : c.srcTime(t);
+    bool rev = c.reverse && m->kind != CK_IMAGE;
+    // Backwards, frame n shows the source just before the mirrored instant.
+    double st = m->kind == CK_IMAGE ? 0 : rev ? std::max(0.0, c.srcTime(t) - 0.5 / std::max(m->fps, 10.0)) : c.srcTime(t);
     // Reuse the reader that is closest before the wanted time, so cuts within one file don't need a seek.
     VideoReader *r = nullptr;
     double best = 1e18;
@@ -383,7 +385,7 @@ const Image *Renderer::source(const Project &p, const Clip &c, double t, int w, 
     for (auto &q : pool) if (q->path == path) {
         same++;
         if (q->used == tick) continue;
-        double d = st - q->pos();
+        double d = rev ? q->pos() - st : st - q->pos();
         if (d < 0) d = 1e6 - d;
         if (d < best) { best = d; r = q.get(); }
     }
@@ -400,7 +402,7 @@ const Image *Renderer::source(const Project &p, const Clip &c, double t, int w, 
         pool.push_back(std::move(n));
     }
     r->used = tick;
-    return r->get(st, w, h, scrubbing && path == m->path);
+    return r->get(st, w, h, scrubbing && path == m->path, rev);
 }
 
 void Renderer::layer(const Project &p, const Clip &c, double t, Image &dst) {
@@ -528,7 +530,9 @@ void Renderer::frame(const Project &p, double t, int W, int H, Image &out) {
                 cvA.create(W, H); clearBlack(cvA);
                 cvB.create(W, H); clearBlack(cvB);
                 Clip a = *prev;             // the outgoing clip keeps playing (or holds its last frame)
-                a.dur = t - a.start + 1; a.animOut = 0;
+                double grow = t - a.start + 1 - a.dur;
+                a.dur += grow; a.animOut = 0;
+                if (a.reverse) a.in -= grow * a.speed;
                 layer(p, a, t, cvA);
                 layer(p, c, t, cvB);
                 mixTransition(c.trans, (float)((t - c.start) / d), cvA, cvB, out);
@@ -559,11 +563,11 @@ void Mixer::mix(const Project &p, int64_t pos, int n, float *out) {
             auto it = readers.find(c.id);
             std::unique_ptr<AudioReader> r;
             if (it != readers.end()) r = std::move(it->second);
-            if (!r || r->path != m->path || fabsf(r->speed - c.speed) > 1e-4f) {
+            if (!r || r->path != m->path || fabsf(r->speed - c.speed) > 1e-4f || r->reverse != (c.reverse != 0)) {
                 r = std::make_unique<AudioReader>();
-                if (!r->open(m->path, c.speed)) { r->path = m->path; r->speed = c.speed; }  // stays silent
+                if (!r->open(m->path, c.speed, c.reverse)) { r->path = m->path; r->speed = c.speed; r->reverse = c.reverse; }  // stays silent
             }
-            if (r->nextPos != rel) r->seek(c.in + rel / SR * c.speed);
+            if (r->nextPos != rel) r->seek(c.reverse ? c.in + (c.dur - rel / SR) * c.speed : c.in + rel / SR * c.speed);
             int got = r->read(tmp.data(), cnt);
             r->nextPos = rel + cnt;
             double len = (double)(s1 - s0), fi = std::max(c.fadeIn * SR, 96.0), fo = std::max(c.fadeOut * SR, 96.0);

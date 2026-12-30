@@ -13,5 +13,5 @@ NEWEST=$(ls -t src/*.h build.sh | head -1)
 for f in src/*.cpp; do o=$O/$(basename "$f" .cpp).o; [ "$o" -nt "$f" ] && [ "$o" -nt "$NEWEST" ] || echo "$f"; done | xargs -r -P "$(nproc)" -I{} sh -c "$T-g++-posix $F -c {} -o $O/\$(basename {} .cpp).o"
 $T-windres app.rc "$O/resources.o"
 $T-g++-posix "$O"/*.o $L -L"$P/lib" -lavfilter -lavformat -lavcodec -lswresample -lswscale -lavutil -lx264 -ldav1d -lz \
-  -lgdiplus -lgdi32 -lcomctl32 -lcomdlg32 -lshell32 -lole32 -loleaut32 -luuid -lwinmm -lbcrypt -lshlwapi -luser32 -ladvapi32 -lws2_32 -o "$WORK/$ARCH/out/FeatherCut.exe"
+  -lgdiplus -lgdi32 -lcomctl32 -lcomdlg32 -lshell32 -lole32 -loleaut32 -luuid -lwinmm -lbcrypt -lshlwapi -luser32 -ladvapi32 -lws2_32 -lwinhttp -lcrypt32 -o "$WORK/$ARCH/out/FeatherCut.exe"
 ls -la "$WORK/$ARCH/out/FeatherCut.exe"

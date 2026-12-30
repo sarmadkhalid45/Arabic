@@ -6,7 +6,7 @@
 #include <deque>
 #include <thread>
 
-enum { WM_MEDIA = WM_APP + 1, WM_STOPPED, WM_EXPORT };
+enum { WM_MEDIA = WM_APP + 1, WM_STOPPED, WM_EXPORT, WM_TASK };
 
 class Player {
 public:
@@ -21,6 +21,7 @@ public:
     bool playing() const { return on; }
     void setProxies(bool v) { proxies = v; refresh(); }
     void refresh();
+    std::atomic<bool> mute{false};          // silent playback while the microphone records
     std::atomic<bool> frameReady{false};    // a new frame waits for the next WM_PAINT
     std::mutex frameMu;
     Image front;                    // latest finished frame, guarded by frameMu

@@ -131,7 +131,7 @@ bool Project::split(int id, double t) {
         for (auto &q : b.keys) q.t = std::max(0.0, q.t - cut);
     }
     b.id = nextId++;
-    b.in = c->srcTime(t);
+    if (c->reverse) c->in = c->srcTime(t); else b.in = c->srcTime(t);   // reversed: the first half plays the later source
     b.start = t;
     b.dur = c->end() - t;
     b.trans = 0; b.fadeIn = 0; b.animIn = 0;
@@ -160,11 +160,15 @@ void Project::trimLeft(int id, double s) {
     bool pack = t == 0 && magnet;
     if (i > 0 && !pack) lo = tracks[t].clips[i - 1].end();
     if (pack) lo = -1e9;
-    if (c->kind == CK_VIDEO || c->kind == CK_AUDIO) lo = std::max(lo, c->start - c->in / c->speed);
+    bool timed = c->kind == CK_VIDEO || c->kind == CK_AUDIO;
+    MediaP m = timed ? findMedia(c->media) : nullptr;
+    // Unused source on this side. A reversed clip starts with the end of its range.
+    double spare = !c->reverse ? c->in : m && m->dur > 0 ? std::max(0.0, m->dur - c->in - c->dur * c->speed) : 0;
+    if (timed) lo = std::max(lo, c->start - spare / c->speed);
     s = std::floor(s * fps + 0.5) / fps;
     s = std::min(std::max(s, lo), c->end() - 1.0 / fps);
     double d = s - c->start;
-    if (c->kind == CK_VIDEO || c->kind == CK_AUDIO) c->in = std::max(0.0, c->in + d * c->speed);
+    if (timed && !c->reverse) c->in = std::max(0.0, c->in + d * c->speed);
     for (auto &k : c->keys) k.t = std::max(0.0, k.t - d);
     if (!pack) c->start = s;    // tidy() closes the gap; keeping start keeps the clip order
     c->dur -= d;
@@ -177,10 +181,13 @@ void Project::trimRight(int id, double e) {
     if (i + 1 < (int)tracks[t].clips.size() && !(t == 0 && magnet)) hi = tracks[t].clips[i + 1].start;
     if (c->kind == CK_VIDEO || c->kind == CK_AUDIO) {
         MediaP m = findMedia(c->media);
-        if (m && m->dur > 0) hi = std::min(hi, c->start + (m->dur - c->in) / c->speed);
+        if (c->reverse) hi = std::min(hi, c->end() + c->in / c->speed);
+        else if (m && m->dur > 0) hi = std::min(hi, c->start + (m->dur - c->in) / c->speed);
     }
     e = std::max(std::min(snapFrame(e), hi), c->start + 1.0 / fps);
-    c->dur = e - c->start;
+    double d = e - c->start;
+    if (c->reverse) c->in = std::max(0.0, c->in - (d - c->dur) * c->speed);
+    c->dur = d;
 }
 void Project::setSpeed(int id, float sp) {
     int t, i;
@@ -190,6 +197,7 @@ void Project::setSpeed(int id, float sp) {
     double k = c->speed / sp, d = std::max(c->dur * k, 1.0 / fps);
     if (i + 1 < (int)tracks[t].clips.size() && !(t == 0 && magnet)) d = std::min(d, tracks[t].clips[i + 1].start - c->start);
     for (auto &q : c->keys) q.t = std::min(q.t * k, d);
+    if (c->reverse) c->in = std::max(0.0, c->in + c->dur * c->speed - d * sp);     // keep the first frame when shortened
     c->speed = sp;
     c->dur = d;
 }
@@ -202,7 +210,7 @@ const Clip *Project::transitionFrom(int i) const {
 // ---- file format: one "name=value" per line ----
 template <class C, class F> static void fields(C &c, F &&f) {
     f("id", c.id); f("kind", c.kind); f("media", c.media); f("start", c.start); f("dur", c.dur); f("in", c.in);
-    f("speed", c.speed); f("volume", c.volume); f("fadeIn", c.fadeIn); f("fadeOut", c.fadeOut);
+    f("speed", c.speed); f("reverse", c.reverse); f("volume", c.volume); f("fadeIn", c.fadeIn); f("fadeOut", c.fadeOut);
     f("x", c.x); f("y", c.y); f("scale", c.scale); f("rot", c.rot); f("opacity", c.opacity);
     f("flipH", c.flipH); f("flipV", c.flipV); f("fit", c.fit); f("blurBg", c.blurBg);
     f("cropL", c.cropL); f("cropT", c.cropT); f("cropR", c.cropR); f("cropB", c.cropB);

@@ -5,10 +5,12 @@
 #include <map>
 
 #define APP_NAME "FeatherCut"
-#define APP_VERSION "1.0"
+#define APP_VERSION "1.1"
 
+// The dialog that is open. Export: settings, running, finished. Task = background work with a progress bar.
+enum { MD_NONE, MD_EXPORT, MD_EXPORTING, MD_EXPORTED, MD_CAPTIONS, MD_TASK, MD_LOGIN, MD_CLOUD };
 struct ExportState {
-    int stage = 0;                      // 0 closed, 1 settings, 2 running, 3 finished
+    int stage = MD_NONE;
     int res = 1080, fps = 30, quality = 1, speed = 0;
     bool audioOnly = false;
     std::string path, result;
@@ -24,7 +26,7 @@ struct App {
     Project p;
     Player player;
     Worker worker;
-    HWND hwnd = nullptr, hText = nullptr, hNum = nullptr;
+    HWND hwnd = nullptr, hText = nullptr, hNum = nullptr, hCloud[3] = {};
     // editing
     std::vector<int> sel;
     std::vector<std::shared_ptr<Project>> undo, redo;
@@ -67,6 +69,7 @@ struct App {
     void addText(const Clip &style);
     void importFiles(const std::vector<std::string> &files, bool toTimeline = false, double t = 0);
     void importDialog();
+    MediaP importOne(const std::string &file);         // null when it cannot be opened
     void importSrt(const std::string &path);
     void locateMedia(int id);
     void removeMedia(int id);
@@ -79,6 +82,17 @@ struct App {
     void openDialog();
     bool save(bool as);
     void loaded();
+    void runTask(const std::string &title, std::function<std::string(const std::function<bool(double)> &)> work, std::function<void(std::string)> done);
+    void taskMessage();
+    void stopTask();
+    bool recording() const;
+    void startRecording();
+    void pumpRecording();
+    void stopRecording();
+    void openCaptions();
+    void savePackage();
+    void openPackage(const std::string &path);
+    void openCloud();
     void startExport();
     void endExport();
 };
@@ -91,6 +105,13 @@ void paneView();
 void paneInsp();
 void paneTime();
 void paneModal();
+void modalExtra();                      // dialogs from extras.cpp
+int paneSound(Rc g, int y);             // Sound tab; returns the y below it
+void soundTick();
+void cloudConnect();
+void placeCloudFields();
+void restoreStock(Media &m);
+Clip textStyle(int i);
 void drawHead();                        // the playhead line, over the cached timeline
 bool timeDropPos(int mx, int my, double &t, int &track);
 void askNumber(Rc r, const std::string &val, std::function<void(double)> f);
